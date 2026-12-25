@@ -990,7 +990,7 @@ footer { background: #1A1410; padding: 40px 80px; display: flex; align-items: ce
 <!-- ============================================================
        NEW SAVE TO CONTACTS BUTTON PLACEMENT
   ============================================================ -->
-  <a href="data:text/vcard;charset=utf-8,BEGIN%3AVCARD%0D%0AVERSION%3A3.0%0D%0AFN%3ATeoh%20Ping%20Chow%0D%0AN%3ATeoh%3BPing%20Chow%3B%3B%3B%0D%0ATITLE%3AFounder%0D%0AORG%3APCTeoh%20Learning%20Lab%0D%0ATEL%3BTYPE%3DCELL%2CVOICE%3A%2B60164139982%0D%0AEMAIL%3BTYPE%3DINTERNET%3Ateohpingchow%40outlook.com%0D%0AURL%3Ahttps%3A//pcteoh.github.io/PCTeoh-Learning-Lab/%0D%0AEND%3AVCARD%0D%0A" id="saveContactBtn" class="save-contact-btn">
+  <a href="https://pcteoh.github.io/PCTeoh-Learning-Lab/contact.vcf" id="saveContactBtn" class="save-contact-btn">
     📱 Add to Phone Contacts
   </a>
 
@@ -1328,26 +1328,37 @@ footer { background: #1A1410; padding: 40px 80px; display: flex; align-items: ce
 </footer>
 
 <script>
-/* Add to Phone Contacts: iPhone opens the "Add Contact" card straight from the .vcf link.
-   On Android, open the share sheet with the vCard so it can go directly to Contacts.
-   If sharing is unavailable, the link falls back to opening the .vcf normally. */
+/* Add to Phone Contacts
+   Data-URI links are blocked by phone browsers, so the vCard is built in memory.
+   1) Phones: open the share sheet with the contact file (choose Contacts / Add to Contacts).
+   2) Otherwise: download it from a blob link.
+   3) Last resort: open the hosted contact.vcf. */
 (function(){
   var btn=document.getElementById('saveContactBtn');
-  if(!btn||!navigator.share||!window.File){return;}
+  if(!btn){return;}
+  var vcf=['BEGIN:VCARD','VERSION:3.0','FN:Teoh Ping Chow','N:Teoh;Ping Chow;;;','TITLE:Founder',
+    'ORG:PCTeoh Learning Lab','TEL;TYPE=CELL,VOICE:+60164139982','EMAIL;TYPE=INTERNET:teohpingchow@outlook.com',
+    'URL:https://pcteoh.github.io/PCTeoh-Learning-Lab/','END:VCARD',''].join('\r\n');
+  function fallback(){
+    try{
+      var u=URL.createObjectURL(new Blob([vcf],{type:'text/vcard'}));
+      var a=document.createElement('a');a.href=u;a.download='contact.vcf';
+      document.body.appendChild(a);a.click();document.body.removeChild(a);
+      setTimeout(function(){URL.revokeObjectURL(u);},4000);
+    }catch(e){window.location.href=btn.href;}
+  }
   btn.addEventListener('click',function(e){
-    var ua=navigator.userAgent||'';
-    if(!/Android/i.test(ua)){return;}
     e.preventDefault();
-    fetch(btn.href).then(function(r){return r.blob();}).then(function(b){
-      var f=new File([b],'Teoh_Ping_Chow.vcf',{type:'text/vcard'});
-      if(navigator.canShare&&navigator.canShare({files:[f]})){
-        return navigator.share({files:[f],title:'Teoh Ping Chow'});
+    try{
+      var f=new File([vcf],'contact.vcf',{type:'text/vcard'});
+      if(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})){
+        navigator.share({files:[f],title:'Teoh Ping Chow'}).catch(function(err){
+          if(!err||err.name!=='AbortError'){fallback();}
+        });
+        return;
       }
-      window.location.href=btn.href;
-    }).catch(function(err){
-      if(err&&err.name==='AbortError'){return;}
-      window.location.href=btn.href;
-    });
+    }catch(err){}
+    fallback();
   });
 })();
 </script>
